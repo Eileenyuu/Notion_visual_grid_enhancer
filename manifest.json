@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Notion Visual Grid Enhancer",
+  "version": "1.0.0",
+  "description": "Enhance image visibility in Notion database views with adjustable thumbnail sizes and improved resolution.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["https://www.notion.so/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.notion.so/*"],
+      "css": ["styles.css"],
+      "js": ["image-engine.js", "observer.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Notion Visual Grid Enhancer"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

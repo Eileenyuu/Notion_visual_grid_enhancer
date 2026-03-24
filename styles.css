@@ -1,0 +1,72 @@
+/* ============================================================
+   Notion Visual Grid Enhancer — Content Styles
+   Injected into Notion pages via content_scripts.
+   
+   Size mode is driven by the data-nvge-size attribute on <html>.
+   Images marked with .nvge-enhanced are resized accordingly.
+   All thumbnails enforce a 16:9 aspect ratio.
+   ============================================================ */
+
+/* ---- Base enhanced image styles ---- */
+.nvge-enhanced {
+  aspect-ratio: 16 / 9 !important;
+  object-fit: contain !important;
+  border-radius: 4px !important;
+  transition: width 0.25s ease, height 0.25s ease, opacity 0.2s ease !important;
+  display: block !important;
+}
+
+/* ---- Compact: 120 × 67.5 ---- */
+html[data-nvge-size="compact"] .nvge-enhanced {
+  width: 120px !important;
+  min-width: 120px !important;
+  height: auto !important;
+}
+
+/* ---- Standard (default): 240 × 135 ---- */
+html:not([data-nvge-size]) .nvge-enhanced,
+html[data-nvge-size="standard"] .nvge-enhanced {
+  width: 240px !important;
+  min-width: 240px !important;
+  height: auto !important;
+}
+
+/* ---- Large: 400 × 225 ---- */
+html[data-nvge-size="large"] .nvge-enhanced {
+  width: 400px !important;
+  min-width: 400px !important;
+  height: auto !important;
+}
+
+/* ---- Full: fill container ---- */
+html[data-nvge-size="full"] .nvge-enhanced {
+  width: 100% !important;
+  min-width: unset !important;
+  height: auto !important;
+}
+
+/* ---- Layout stability: prevent table cells from collapsing ---- */
+[role="grid"] .nvge-enhanced,
+[role="row"] .nvge-enhanced,
+[class*="collection_view"] .nvge-enhanced,
+[class*="table-view"] .nvge-enhanced,
+[class*="tableView"] .nvge-enhanced {
+  max-height: 80vh !important;
+  overflow: hidden !important;
+}
+
+/* ---- Smooth fade-in for newly processed images ---- */
+.nvge-enhanced.nvge-reveal {
+  animation: nvgeFadeIn 0.3s ease forwards;
+}
+
+@keyframes nvgeFadeIn {
+  from {
+    opacity: 0.4;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

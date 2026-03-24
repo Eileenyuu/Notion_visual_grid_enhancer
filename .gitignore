@@ -1,0 +1,25 @@
+# Operating System Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node modules (just in case you add npm packages later)
+node_modules/
+package-lock.json
+npm-debug.log
+
+# Mac OS explicit
+.AppleDouble
+.LSOverride
+Icon
+
+# Built extension (if you ever add a build step or zip it for the Web Store)
+*.zip
+dist/
+build/

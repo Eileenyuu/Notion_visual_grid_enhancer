@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notion Visual Grid Enhancer</title>
+  <style>
+    /* ---- Reset & Base ---- */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 300px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+      background: #ffffff;
+      color: #37352f;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .header-icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .header-icon svg {
+      width: 16px;
+      height: 16px;
+      fill: #ffffff;
+    }
+
+    .header h1 {
+      font-size: 15px;
+      font-weight: 600;
+      color: #37352f;
+    }
+
+    .tagline {
+      font-size: 12px;
+      color: #9b9a97;
+      margin-bottom: 16px;
+    }
+
+    /* ---- Divider ---- */
+    .divider {
+      height: 1px;
+      background: #e8e7e4;
+      margin: 0 0 16px;
+    }
+
+    /* ---- Section Label ---- */
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9b9a97;
+      margin-bottom: 10px;
+    }
+
+    /* ---- Size Options ---- */
+    .size-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .size-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1.5px solid #e8e7e4;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: #ffffff;
+    }
+
+    .size-option:hover {
+      border-color: #d3d1cb;
+      background: #fafaf9;
+    }
+
+    .size-option.active {
+      border-color: #6c5ce7;
+      background: #f8f7ff;
+      box-shadow: 0 0 0 1px #6c5ce7;
+    }
+
+    .size-preview {
+      width: 40px;
+      height: 22px;
+      border-radius: 3px;
+      background: #e8e7e4;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .size-preview::after {
+      content: '';
+      position: absolute;
+      border-radius: 2px;
+      background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+      transition: all 0.15s ease;
+    }
+
+    /* Preview thumbnail sizes relative to the preview box */
+    .size-option[data-size="compact"] .size-preview::after {
+      width: 30%;
+      height: 55%;
+      top: 22.5%;
+      left: 5%;
+    }
+
+    .size-option[data-size="standard"] .size-preview::after {
+      width: 55%;
+      height: 65%;
+      top: 17.5%;
+      left: 5%;
+    }
+
+    .size-option[data-size="large"] .size-preview::after {
+      width: 75%;
+      height: 75%;
+      top: 12.5%;
+      left: 5%;
+    }
+
+    .size-option[data-size="full"] .size-preview::after {
+      width: 90%;
+      height: 85%;
+      top: 7.5%;
+      left: 5%;
+    }
+
+    .size-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .size-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: #37352f;
+    }
+
+    .size-desc {
+      font-size: 11px;
+      color: #9b9a97;
+    }
+
+    .size-option.active .size-name {
+      color: #6c5ce7;
+    }
+
+    /* ---- Check indicator ---- */
+    .check-indicator {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1.5px solid #d3d1cb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .check-indicator svg {
+      width: 10px;
+      height: 10px;
+      fill: none;
+      stroke: #ffffff;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .size-option.active .check-indicator {
+      background: #6c5ce7;
+      border-color: #6c5ce7;
+    }
+
+    .size-option.active .check-indicator svg {
+      opacity: 1;
+    }
+
+    /* ---- Footer ---- */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .reset-link {
+      font-size: 12px;
+      color: #9b9a97;
+      text-decoration: none;
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .reset-link:hover {
+      color: #6c5ce7;
+    }
+
+    .version {
+      font-size: 11px;
+      color: #cfcdc8;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 3v8l4-4 3 3 2-2 4 4V8H5z"/>
+      </svg>
+    </div>
+    <h1>Visual Grid Enhancer</h1>
+  </div>
+  <p class="tagline">Adjust image thumbnail size in Notion databases</p>
+
+  <div class="divider"></div>
+
+  <div class="section-label">Image Size</div>
+  <div class="size-options">
+    <div class="size-option" data-size="compact" id="opt-compact">
+      <div class="size-preview"></div>
+      <div class="size-info">
+        <div class="size-name">Compact</div>
+        <div class="size-desc">120px · Subtle thumbnails</div>
+      </div>
+      <div class="check-indicator">
+        <svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg>
+      </div>
+    </div>
+
+    <div class="size-option" data-size="standard" id="opt-standard">
+      <div class="size-preview"></div>
+      <div class="size-info">
+        <div class="size-name">Standard</div>
+        <div class="size-desc">240px · Balanced view</div>
+      </div>
+      <div class="check-indicator">
+        <svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg>
+      </div>
+    </div>
+
+    <div class="size-option" data-size="large" id="opt-large">
+      <div class="size-preview"></div>
+      <div class="size-info">
+        <div class="size-name">Large</div>
+        <div class="size-desc">400px · Gallery feel</div>
+      </div>
+      <div class="check-indicator">
+        <svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg>
+      </div>
+    </div>
+
+    <div class="size-option" data-size="full" id="opt-full">
+      <div class="size-preview"></div>
+      <div class="size-info">
+        <div class="size-name">Full</div>
+        <div class="size-desc">100% · Fill container</div>
+      </div>
+      <div class="check-indicator">
+        <svg viewBox="0 0 12 12"><polyline points="2 6 5 9 10 3"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="footer">
+    <a class="reset-link" id="reset-btn">Reset to Default</a>
+    <span class="version">v1.0.0</span>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
