@@ -1,7 +1,7 @@
 /**
  * Notion Visual Grid Enhancer — DOM Observer
  *
- * Wraps MutationObserver to detect images that Notion loads dynamically
+ * Wraps MutationObserver to detect media that Notion loads dynamically
  * (virtual scrolling, lazy loading, route changes).
  *
  * Debounces mutation callbacks to coalesce rapid DOM changes.
@@ -15,6 +15,12 @@ const NotionObserver = (() => {
 
   /** Debounce delay (ms) for coalescing mutations */
   const DEBOUNCE_MS = 50;
+
+  /** Nodes likely to contain Notion media URLs. */
+  const VISUAL_NODE_SELECTOR =
+    'img, [src], [srcset], [data-src], [style*="url(" i], ' +
+    '[style*="/image/" i], [style*="notion-static" i], ' +
+    '[style*="prod-files" i], [style*="s3" i]';
 
   // ---- State ----
 
@@ -51,14 +57,28 @@ const NotionObserver = (() => {
 
   /**
    * MutationObserver callback.
-   * Extracts added nodes and queues them for batch processing.
+   * Extracts added nodes and media whose lazy-load attributes changed.
    * @param {MutationRecord[]} mutations
    */
   function onMutation(mutations) {
     for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          pendingNodes.push(node);
+      if (mutation.type === 'childList') {
+        for (const node of mutation.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE) {
+            pendingNodes.push(node);
+          }
+        }
+      } else if (
+        mutation.type === 'attributes' &&
+        mutation.target.nodeType === Node.ELEMENT_NODE
+      ) {
+        const target = mutation.target;
+        if (
+          target.tagName === 'IMG' ||
+          (target.matches && target.matches(VISUAL_NODE_SELECTOR)) ||
+          target.querySelector(VISUAL_NODE_SELECTOR)
+        ) {
+          pendingNodes.push(target);
         }
       }
     }
@@ -78,12 +98,11 @@ const NotionObserver = (() => {
 
     observer = new MutationObserver(onMutation);
     observer.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['src', 'srcset', 'class', 'style'],
       childList: true,
       subtree: true,
     });
-
-    // eslint-disable-next-line no-console
-    console.log('[NVGE] Observer started');
   }
 
   /**
@@ -97,9 +116,6 @@ const NotionObserver = (() => {
     clearTimeout(debounceTimer);
     debounceTimer = null;
     pendingNodes = [];
-
-    // eslint-disable-next-line no-console
-    console.log('[NVGE] Observer stopped');
   }
 
   return { start, stop };

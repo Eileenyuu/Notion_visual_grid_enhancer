@@ -8,8 +8,18 @@
  */
 
 chrome.runtime.onInstalled.addListener(async () => {
+  const notionUrlPatterns = [
+    'https://app.notion.com/*',
+    'https://notion.com/*',
+    'https://*.notion.com/*',
+    'https://notion.so/*',
+    'https://*.notion.so/*',
+    'https://notion.site/*',
+    'https://*.notion.site/*',
+  ];
+
   // Find all Notion tabs that are already open
-  const tabs = await chrome.tabs.query({ url: 'https://www.notion.so/*' });
+  const tabs = await chrome.tabs.query({ url: notionUrlPatterns });
 
   for (const tab of tabs) {
     try {

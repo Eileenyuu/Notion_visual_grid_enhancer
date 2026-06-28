@@ -12,6 +12,12 @@
 (() => {
   'use strict';
 
+  const isAuthSyncFrame = location.hostname === 'identity.notion.com';
+
+  if (isAuthSyncFrame) {
+    return;
+  }
+
   // Prevent double-initialization when both background.js injection
   // and content_scripts declaration fire on the same tab.
   if (window.__nvgeInitialised) return;
@@ -26,8 +32,6 @@
    */
   function applyMode(mode) {
     document.documentElement.dataset.nvgeSize = mode;
-    // eslint-disable-next-line no-console
-    console.log(`[NVGE] Size mode set to "${mode}"`);
   }
 
   /**
@@ -39,7 +43,7 @@
       const mode = result[STORAGE_KEY] || DEFAULT_MODE;
       applyMode(mode);
 
-      // 2. Initial pass — process all existing images
+      // 2. Initial pass — process all existing media thumbnails
       ImageEngine.processAll(document.body);
 
       // 3. Start observing for dynamically loaded content
@@ -53,7 +57,7 @@
         const newMode = changes[STORAGE_KEY].newValue || DEFAULT_MODE;
         applyMode(newMode);
 
-        // Re-process all images (in case any need class updates)
+        // Re-process all media thumbnails (in case any need class updates)
         ImageEngine.processAll(document.body);
       }
     });

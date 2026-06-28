@@ -10,10 +10,19 @@
 /* ---- Base enhanced image styles ---- */
 .nvge-enhanced {
   aspect-ratio: 16 / 9 !important;
-  object-fit: contain !important;
   border-radius: 4px !important;
   transition: width 0.25s ease, height 0.25s ease, opacity 0.2s ease !important;
   display: block !important;
+}
+
+.nvge-enhanced:is(img, video) {
+  object-fit: contain !important;
+}
+
+.nvge-enhanced:not(img):not(video) {
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
 }
 
 /* ---- Compact: 120 × 67.5 ---- */
@@ -54,6 +63,15 @@ html[data-nvge-size="full"] .nvge-enhanced {
   max-height: 80vh !important;
   overflow: hidden !important;
 }
+
+/* ---- Future view support (keep disabled until each view is tested) ---- */
+/* [class*="gallery"] .nvge-enhanced,
+[class*="Gallery"] .nvge-enhanced,
+[class*="board"] .nvge-enhanced,
+[class*="Board"] .nvge-enhanced {
+  max-height: 80vh !important;
+  overflow: hidden !important;
+} */
 
 /* ---- Smooth fade-in for newly processed images ---- */
 .nvge-enhanced.nvge-reveal {

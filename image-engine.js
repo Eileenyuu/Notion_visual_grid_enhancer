@@ -1,10 +1,10 @@
 /**
- * Notion Visual Grid Enhancer — Image Engine
+ * Notion Visual Grid Enhancer — Media Engine
  *
  * Core module responsible for:
- *  • Detecting Notion-hosted images in the DOM
+ *  • Detecting Notion-hosted image / media thumbnails in the DOM
  *  • Marking them with the .nvge-enhanced class
- *  • Rewriting image URLs to request higher-resolution variants
+ *  • Rewriting image URLs to request higher-resolution variants when possible
  *
  * Wrapped in an IIFE to avoid polluting the global scope on notion.so.
  */
@@ -15,13 +15,22 @@ const ImageEngine = (() => {
 
   // ---- Configuration ----
 
-  /** Patterns that identify Notion-hosted images */
+  /** Patterns that identify Notion-hosted images / media */
   const NOTION_CDN_PATTERNS = [
     'secure.notion-static.com',
+    'file.notion-static.com',
+    'file.notion.com',
+    'file.notion.so',
     'prod-files-secure',
+    'prod-files-secure.s3',
     's3.us-west-2.amazonaws.com/secure.notion-static.com',
     'notion.so/image/',
     'www.notion.so/image/',
+    'app.notion.com/image/',
+    'notion.com/image/',
+    'notion.site/image/',
+    '/image/',
+    '/api/v3/getSignedFileUrls',
   ];
 
   /**
@@ -50,7 +59,8 @@ const ImageEngine = (() => {
       match(img) {
         // --- Signal 1: table-specific class selectors ---
         if (img.closest(
-          '[class*="table-view"], [class*="tableView"], [class*="table_view"]'
+          '[class*="table-view"], [class*="tableView"], [class*="table_view"], ' +
+          '[class*="notion-table"], [class*="Table"]'
         )) {
           return true;
         }
@@ -76,25 +86,7 @@ const ImageEngine = (() => {
       },
     },
 
-    // ---- Ready-to-enable view stubs (uncomment & add key to ENABLED_VIEWS) ----
-    // gallery: {
-    //   label: 'Gallery View',
-    //   match(img) {
-    //     return !!img.closest('[class*="gallery"], [class*="Gallery"]');
-    //   },
-    // },
-    // board: {
-    //   label: 'Board View',
-    //   match(img) {
-    //     return !!img.closest('[class*="board"], [class*="Board"]');
-    //   },
-    // },
-    // list: {
-    //   label: 'List View',
-    //   match(img) {
-    //     return !!img.closest('[class*="list_view"], [class*="listView"]');
-    //   },
-    // },
+    // Keep gallery / board / list disabled until each view has dedicated tests.
   };
 
   /**
@@ -143,10 +135,127 @@ const ImageEngine = (() => {
   /** Combined avatar-container selector */
   const AVATAR_CONTAINER_SELECTOR = AVATAR_CONTAINER_SELECTORS.join(', ');
 
+  /** Selector for elements that may render images / media without an <img> tag. */
+  const VISUAL_NODE_SELECTOR =
+    'img, [src], [srcset], [data-src], ' +
+    '[style*="url(" i], [style*="/image/" i], [style*="notion-static" i], ' +
+    '[style*="prod-files" i], [style*="s3" i]';
+
+  /** Text fragments that indicate an attribute value may contain an image URL. */
+  const SOURCE_HINTS = [
+    'http://',
+    'https://',
+    '/image/',
+    'notion-static',
+    'prod-files',
+    's3',
+    'getSignedFileUrls',
+  ];
+
   // ---- Internals ----
 
   /**
-   * Check whether an image lives inside any currently-enabled Notion view.
+   * Extract URLs from a CSS background-image value.
+   * @param {string} value
+   * @returns {string[]}
+   */
+  function extractUrlsFromCssImage(value) {
+    if (!value || value === 'none') return [];
+
+    const urls = [];
+    const pattern = /url\((['"]?)(.*?)\1\)/g;
+    let match = pattern.exec(value);
+
+    while (match) {
+      if (match[2]) urls.push(match[2]);
+      match = pattern.exec(value);
+    }
+
+    return urls;
+  }
+
+  /**
+   * Extract URL-like values from an arbitrary attribute string.
+   * @param {string} value
+   * @returns {string[]}
+   */
+  function extractUrlsFromText(value) {
+    if (!value) return [];
+
+    const cssUrls = extractUrlsFromCssImage(value);
+    if (cssUrls.length > 0) return cssUrls;
+
+    if (SOURCE_HINTS.some((hint) => value.includes(hint))) {
+      return value
+        .split(',')
+        .map((part) => part.trim().split(/\s+/)[0])
+        .filter(Boolean);
+    }
+
+    return [];
+  }
+
+  /**
+   * Get all URL-like media sources from an image, video, or background node.
+   * @param {Element} element
+   * @returns {string[]}
+   */
+  function getImageSources(element) {
+    if (!element) return [];
+
+    const sources = [];
+
+    if (element.tagName === 'IMG') {
+      sources.push(
+        element.currentSrc,
+        element.src,
+        element.getAttribute('src'),
+        element.getAttribute('srcset'),
+        element.getAttribute('data-src')
+      );
+    }
+
+    const inlineBackground = element.style && element.style.backgroundImage;
+    sources.push(...extractUrlsFromCssImage(inlineBackground));
+
+    const inlineStyle = element.getAttribute ? element.getAttribute('style') : '';
+    sources.push(...extractUrlsFromCssImage(inlineStyle));
+
+    if (element.attributes) {
+      for (const attr of Array.from(element.attributes)) {
+        sources.push(...extractUrlsFromText(attr.value));
+      }
+    }
+
+    if (sources.length === 0) {
+      const computedBackground = getComputedStyle(element).backgroundImage;
+      sources.push(...extractUrlsFromCssImage(computedBackground));
+    }
+
+    return Array.from(new Set(sources.filter(Boolean)));
+  }
+
+  /**
+   * Collect candidate media-rendering nodes under a root.
+   * @param {Element|Document} root
+   * @returns {Element[]}
+   */
+  function getVisualNodes(root) {
+    if (!root) return [];
+
+    const nodes = root.querySelectorAll
+      ? Array.from(root.querySelectorAll(VISUAL_NODE_SELECTOR))
+      : [];
+
+    if (root.matches && root.matches(VISUAL_NODE_SELECTOR)) {
+      nodes.unshift(root);
+    }
+
+    return Array.from(new Set(nodes));
+  }
+
+  /**
+   * Check whether a media element lives inside any currently-enabled Notion view.
    * Iterates over ENABLED_VIEWS and delegates to the corresponding
    * VIEW_REGISTRY entry's match() function.
    * @param {HTMLImageElement} img
@@ -203,104 +312,120 @@ const ImageEngine = (() => {
   // ---- Public API ----
 
   /**
-   * Check whether a given <img> element is a Notion-hosted image.
-   * @param {HTMLImageElement} img
+   * Check whether a given visual element is Notion-hosted media.
+   * @param {Element} element
    * @returns {boolean}
    */
-  function isNotionImage(img) {
-    if (!img || !img.src) return false;
-    const src = img.src;
-    return NOTION_CDN_PATTERNS.some((pattern) => src.includes(pattern));
+  function isNotionImage(element) {
+    return getImageSources(element).some((src) =>
+      NOTION_CDN_PATTERNS.some((pattern) => src.includes(pattern))
+    );
   }
 
   /**
    * Enhance the resolution of a Notion image by rewriting the width param.
    * Notion's S3/CDN URLs support a `width` query parameter — we bump it to
    * HI_RES_WIDTH to request a sharper variant.
-   * @param {HTMLImageElement} img
+   * @param {Element} element
    */
-  function enhanceResolution(img) {
-    try {
-      const url = new URL(img.src);
+  function enhanceResolution(element) {
+    function rewriteUrl(src) {
+      try {
+        const url = new URL(src);
 
-      // Only touch URLs that already carry sizing params or look rewritable
-      if (url.searchParams.has('width')) {
-        const currentWidth = parseInt(url.searchParams.get('width'), 10);
-        if (currentWidth < HI_RES_WIDTH) {
-          url.searchParams.set('width', String(HI_RES_WIDTH));
-          img.src = url.toString();
+        // Only touch URLs that already carry sizing params or look rewritable
+        if (url.searchParams.has('width')) {
+          const currentWidth = parseInt(url.searchParams.get('width'), 10);
+          if (currentWidth < HI_RES_WIDTH) {
+            url.searchParams.set('width', String(HI_RES_WIDTH));
+            return url.toString();
+          }
+        } else if (
+          url.hostname.includes('notion') ||
+          url.pathname.includes('notion')
+        ) {
+          // For Notion proxy URLs (notion.so/image/...) that use the table= param
+          if (url.searchParams.has('table') || url.searchParams.has('id')) {
+            url.searchParams.set('width', String(HI_RES_WIDTH));
+            return url.toString();
+          }
         }
-      } else if (
-        url.hostname.includes('notion') ||
-        url.pathname.includes('notion')
-      ) {
-        // For Notion proxy URLs (notion.so/image/...) that use the table= param
-        if (url.searchParams.has('table') || url.searchParams.has('id')) {
-          url.searchParams.set('width', String(HI_RES_WIDTH));
-          img.src = url.toString();
-        }
+      } catch (_) {
+        // Malformed URL — skip silently
       }
-    } catch (_) {
-      // Malformed URL — skip silently
+
+      return src;
+    }
+
+    if (element.tagName === 'IMG' && element.src) {
+      element.src = rewriteUrl(element.src);
+      return;
+    }
+
+    const backgroundImage =
+      (element.style && element.style.backgroundImage) ||
+      getComputedStyle(element).backgroundImage;
+
+    if (backgroundImage && backgroundImage !== 'none') {
+      element.style.backgroundImage = backgroundImage.replace(
+        /url\((['"]?)(.*?)\1\)/g,
+        (_match, quote, src) => {
+          const rewritten = rewriteUrl(src);
+          return `url(${quote || '"'}${rewritten}${quote || '"'})`;
+        }
+      );
     }
   }
 
   /**
-   * Process a single image element:
+   * Process a single visual media element:
    *  1. Skip if already enhanced
-   *  2. Verify it is a Notion CDN image inside a database view
+   *  2. Verify it is a Notion-hosted media element inside a database view
    *  3. Skip if it is a profile photo / avatar
    *  4. Mark with .nvge-enhanced
    *  5. Attempt hi-res URL rewrite
-   * @param {HTMLImageElement} img
+   * @param {Element} element
    */
-  function processImage(img) {
-    if (img.classList.contains(ENHANCED_CLASS)) return;
-    if (!isNotionImage(img)) return;
-    if (!isInEnabledView(img)) return; // ← only images in enabled views
-    if (isAvatar(img)) return;       // ← skip profile photos / avatars
+  function processImage(element) {
+    if (element.classList.contains(ENHANCED_CLASS)) return;
+    if (!isNotionImage(element)) return;
+    if (!isInEnabledView(element)) return; // ← only images in enabled views
+    if (isAvatar(element)) return;       // ← skip profile photos / avatars
 
-    img.classList.add(ENHANCED_CLASS, REVEAL_CLASS);
+    element.classList.add(ENHANCED_CLASS, REVEAL_CLASS);
 
     // Remove reveal animation class after it completes
-    img.addEventListener(
+    element.addEventListener(
       'animationend',
-      () => img.classList.remove(REVEAL_CLASS),
+      () => element.classList.remove(REVEAL_CLASS),
       { once: true }
     );
 
-    enhanceResolution(img);
+    enhanceResolution(element);
   }
 
   /**
-   * Scan a DOM subtree for qualifying images and process them.
-   * Only targets images inside database/collection views.
+   * Scan a DOM subtree for qualifying media and process it.
+   * Only targets media inside enabled database views.
    * Uses requestAnimationFrame + batching to avoid layout thrashing.
    * @param {Element|Document} root - The subtree root to scan.
    */
   function processAll(root) {
     if (!root) return;
 
-    const images = root.querySelectorAll
-      ? Array.from(root.querySelectorAll('img'))
-      : [];
+    const mediaNodes = getVisualNodes(root);
 
-    // If root itself is an <img>, include it
-    if (root.tagName === 'IMG') {
-      images.unshift(root);
-    }
-
-    if (images.length === 0) return;
+    if (mediaNodes.length === 0) return;
 
     // Process in batches via rAF to stay off the main thread's critical path
     let index = 0;
 
     function processBatch() {
-      const end = Math.min(index + BATCH_SIZE, images.length);
+      const end = Math.min(index + BATCH_SIZE, mediaNodes.length);
       for (; index < end; index++) {
-        processImage(images[index]);
+        processImage(mediaNodes[index]);
       }
-      if (index < images.length) {
+      if (index < mediaNodes.length) {
         requestAnimationFrame(processBatch);
       }
     }
